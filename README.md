@@ -25,7 +25,7 @@ backups/          → backups/dumps do banco de dados
 
 ## Deploy
 
-- Site estático: GitHub Pages (`renataanoana.com.br`)
+- Site estático: GitHub Pages ([renataanoana.com.br](https://renataanoana.com.br))
 - API: Vercel
 - Banco: RavenDB Cloud
 
