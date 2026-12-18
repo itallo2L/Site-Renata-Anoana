@@ -1,5 +1,5 @@
 const { isAuthenticated } = require('./_lib/auth');
-const { getFile, putFile, toPublicImageUrl } = require('./_lib/github');
+const { getFile, putFile, listDir, deleteFile, toPublicImageUrl } = require('./_lib/github');
 const { openSession } = require('./_lib/ravendb');
 const { applyCors, handlePreflight } = require('./_lib/cors');
 
@@ -48,12 +48,38 @@ function normalizeStatus(value, fallback) {
   return fallback || 'published';
 }
 
+const IMAGES_DIR = 'images/produtos';
+
+// Quando a foto de um produto é trocada por uma de outra extensão (ex:
+// jpg -> png), o arquivo antigo fica num caminho diferente do novo e nunca
+// seria sobrescrito. Aqui procuramos qualquer arquivo já existente com o
+// mesmo id de produto e removemos os que não forem o arquivo que estamos
+// prestes a salvar.
+async function removeStaleImages(productId, keepFilename) {
+  let entries;
+  try {
+    entries = await listDir(IMAGES_DIR);
+  } catch (err) {
+    if (err.status === 404) return;
+    throw err;
+  }
+  const stale = entries.filter(
+    (entry) => entry.name.startsWith(`${productId}.`) && entry.name !== keepFilename
+  );
+  for (const entry of stale) {
+    await deleteFile(`${IMAGES_DIR}/${entry.name}`, entry.sha, `Remove imagem antiga de ${productId}`);
+  }
+}
+
 async function saveImage(productId, imageDataUrl) {
   const match = /^data:image\/(\w+);base64,(.+)$/.exec(imageDataUrl);
   if (!match) throw new Error('Formato de imagem inválido');
   const ext = match[1] === 'jpeg' ? 'jpg' : match[1];
   const base64 = match[2];
-  const path = `images/produtos/${productId}.${ext}`;
+  const filename = `${productId}.${ext}`;
+  const path = `${IMAGES_DIR}/${filename}`;
+
+  await removeStaleImages(productId, filename);
 
   let sha;
   try {

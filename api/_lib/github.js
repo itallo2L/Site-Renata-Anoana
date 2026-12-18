@@ -57,6 +57,28 @@ async function putFile({ path, content, message, sha, isBase64 = false }) {
   });
 }
 
+// Lista os arquivos de uma pasta do repositório (contents API devolve um
+// array quando o caminho é um diretório, em vez do objeto de um arquivo só).
+async function listDir(path) {
+  const { owner, repo, branch } = getConfig();
+  return githubRequest(`/repos/${owner}/${repo}/contents/${path}?ref=${branch}`);
+}
+
+async function deleteFile(path, sha, message) {
+  const { branch, owner, repo } = getConfig();
+  const body = {
+    message,
+    sha,
+    branch,
+    committer: { name: 'Painel Renata Anoana', email: 'painel@renataanoana.com.br' },
+  };
+  return githubRequest(`/repos/${owner}/${repo}/contents/${path}`, {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
 // Monta a URL pública da imagem a partir do raw.githubusercontent.com em vez
 // do caminho relativo servido pelo GitHub Pages: o raw fica disponível quase
 // na hora do commit, sem esperar o build/deploy do Pages (que pode levar
@@ -79,4 +101,4 @@ function toPublicImageUrl(imagePath, version) {
   return version ? `${url}?v=${version}` : url;
 }
 
-module.exports = { getFile, putFile, toPublicImageUrl };
+module.exports = { getFile, putFile, listDir, deleteFile, toPublicImageUrl };
